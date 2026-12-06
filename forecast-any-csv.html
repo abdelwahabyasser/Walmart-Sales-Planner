@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sales Forecast Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an analyst's planning sheet shown to a manager
+   IDEA a demand-planning chart from a merchandising meeting: actuals, forecast cone, action windows marked on it
+   PICTURE one wide chart: ink history line, pink forecast with 80/95% bands, dip and peak windows shaded with action dates
+   COLOUR ice #dff1f7 ground, ink #06222e, hot pink #ff2e7e for the forecast; status orange for dips, green for peaks
+   TYPE Space Grotesk 500/700 + Inter
+   LAYOUT title + key figures across the top, chart full width, actions beside seasonality, table, then data + method */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f2f7);--mute:light-dark(#466270,#93b2bf);--rule:light-dark(#b9d6e0,#1d4555);--panel:light-dark(#f2fafc,#0b2f3d);--pink:light-dark(#e8186a,#ff5c97);--dip:light-dark(#c2410c,#fb923c);--peak:light-dark(#15803d,#4ade80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.2vw,48px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;max-width:24ch}
+h2{font:700 22px/1.15 "Space Grotesk",sans-serif;letter-spacing:-.01em;margin:0 0 12px}
+p{margin:0 0 10px;max-width:70ch}
+.sub{color:var(--mute);font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:18px}
+.kpi{background:var(--bg);padding:12px 14px}
+.kpi b{display:block;font:700 clamp(24px,2.6vw,32px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;margin:18px 0 6px}
+.ctl label{font-size:14px;color:var(--mute);display:grid;gap:2px}
+.ctl output{color:var(--ink);font-weight:600}
+input[type=range]{width:170px;accent-color:var(--pink);height:28px}
+button,.file{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center}
+button:hover,.file:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,.file:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.fig{position:relative;min-height:380px;background:var(--panel);border:1px solid var(--rule)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:8px 0 0;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.acts{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.acts li{background:var(--panel);border:1px solid var(--rule);border-left:6px solid var(--k);padding:10px 14px;border-radius:3px}
+.acts strong{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px}
+.acts small{color:var(--mute);font-size:14px}
+.seas{display:grid;grid-template-columns:3em minmax(0,1fr) minmax(0,1fr) 4em;gap:4px 6px;align-items:center;font-size:14px}
+.seas .bar{height:16px;border-radius:2px}
+.seas .l{justify-self:end}.seas .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;max-height:420px;border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel)}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);font-weight:600}
+th:first-child,td:first-child,th:last-child,td:last-child{text-align:left}
+td{font-variant-numeric:tabular-nums}
+.tag{font-weight:600}.tag.d{color:var(--dip)}.tag.p{color:var(--peak)}
+details{background:var(--panel);border:1px solid var(--rule);padding:12px 16px;border-radius:3px;margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--rule);padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+#msg{font-size:14px;color:var(--mute)}
+#msg.err{color:var(--dip);font-weight:600}
+.method{columns:2 320px;column-gap:40px}
+.method p{break-inside:avoid}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:320px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1 id="title">Sales forecast</h1>
+  <p class="sub" id="lede">Weekly sales, forecast with trend + yearly seasonality, and the actions it implies.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="ctl">
+    <label for="hz">Forecast horizon <output id="hzo"></output><input type="range" id="hz" min="4" max="52" value="52"></label>
+    <label for="th">Alert when forecast is off trend by <output id="tho"></output><input type="range" id="th" min="3" max="30" value="7"></label>
+    <label for="lt">Lead time to act <output id="lto"></output><input type="range" id="lt" min="1" max="8" value="3"></label>
+  </div>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Sales history and forecast chart"></svg><div class="tip" id="tip"></div></div>
+  <div class="legend">
+    <span><i style="background:var(--ink);height:3px"></i>Actual sales</span>
+    <span><i style="background:var(--pink);height:3px"></i>Forecast</span>
+    <span><i style="background:color-mix(in srgb,var(--pink) 35%,transparent)"></i>80% range</span>
+    <span><i style="background:color-mix(in srgb,var(--pink) 15%,transparent)"></i>95% range</span>
+    <span><i style="background:color-mix(in srgb,var(--dip) 25%,transparent)"></i>Dip window</span>
+    <span><i style="background:color-mix(in srgb,var(--peak) 25%,transparent)"></i>Peak window</span>
+  </div>
+  <p class="note" id="srcnote"></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div><h2>What to do, and when</h2><ul class="acts" id="acts"></ul></div>
+  <div><h2>When sales rise and fall</h2><p class="sub">Typical month vs the yearly average, learned from the data.</p><div class="seas" id="seas"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Forecast by period</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Use your own data</h2>
+  <p>Upload or paste a CSV with a date column and a sales column (header row optional). Daily data is summed into weeks; monthly data is forecast by month. Nothing leaves your browser.</p>
+  <div class="row">
+    <label class="file" for="csv">Upload CSV<input type="file" id="csv" accept=".csv,text/csv,text/plain" hidden></label>
+    <button id="sample">Reset to sample data</button>
+    <button id="copy">Copy forecast as CSV</button>
+    <span id="msg" role="status"></span>
+  </div>
+  <details><summary>Paste CSV instead</summary>
+    <textarea id="paste" spellcheck="false" placeholder="date,sales&#10;2025-01-06,41200&#10;2025-01-13,39850"></textarea>
+    <div class="row"><button id="run">Forecast this data</button></div>
+  </details>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>How the forecast works</h2>
+  <div class="method">
+    <p><b>Model.</b> Sales = baseline + trend × time + yearly seasonality. Seasonality is a smooth curve over the calendar year (three Fourier sine/cosine pairs), so it learns "Q4 is high, summer is low" without needing a parameter per week. It is fitted by ordinary least squares, so every number is explainable.</p>
+    <p><b>Ranges.</b> The 80% and 95% bands come from how far past actuals sat from the model (residual spread), widened further out as the trend becomes less certain. Wider band means less confidence.</p>
+    <p><b>Accuracy check.</b> The model is refitted without the last 12 periods and asked to predict them. The error on those held-out weeks (MAPE) is the accuracy figure above, so it is an honest out-of-sample number.</p>
+    <p><b>Alerts.</b> "Normal" is the underlying trend level for that date (the forecast with seasonality taken out), so growth does not hide a seasonal dip. A dip window is a run of forecast periods below normal by more than the alert %; a peak window is a run above it. Each action is dated "lead time" before the window starts, so there is time to run a promotion or restock.</p>
+    <p><b>Recent-trend check.</b> If the last 4 actual periods sit well below (or above) what the model expected, that is flagged as something changing now that the seasonal pattern does not explain.</p>
+    <p><b>Assumptions.</b> The past pattern continues; there is one sales total (not per product or store); holidays move with the calendar; no price changes, launches or stockouts are known in advance. Those are the next things to add with real data.</p>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DAY=864e5;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=d=>`${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+const fmtS=d=>`${MON[d.getMonth()]} ${d.getDate()}`;
+const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(2)+'M':a>=1e4?(v/1e3).toFixed(1)+'k':Math.round(v).toLocaleString()};
+const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
+
+// ---------- sample data: weekly, Jan 2023 to Nov 2026 (synthetic) ----------
+function sample(){
+  let s=20261204;const r=()=>(s=s*16807%2147483647)/2147483647;
+  const gauss=()=>Math.sqrt(-2*Math.log(r()))*Math.cos(2*Math.PI*r());
+  const out=[];let d=new Date(2023,0,2);const end=new Date(2026,10,30);let i=0;
+  while(d<=end){
+    const yr=i/52, doy=(d-new Date(d.getFullYear(),0,1))/DAY/365.25;
+    const seas=0.24*Math.exp(-((doy-0.93)**2)/0.004)+0.08*Math.exp(-((doy-0.38)**2)/0.003)-0.22*Math.exp(-((doy-0.6)**2)/0.008)-0.08*Math.exp(-((doy-0.04)**2)/0.002);
+    let y=42000*(1+0.09*yr)*(1+seas)*(1+0.045*gauss());
+    if(i>=out.length&&d>=new Date(2026,10,9))y*=0.84; // recent soft patch to show the anomaly check
+    out.push({d:new Date(d),y:Math.round(y)});d=new Date(d.getTime()+7*DAY);i++;
+  }
+  return out;
+}
+
+// ---------- CSV parsing ----------
+function parseDate(t){
+  t=t.trim().replace(/^"|"$/g,'');let m;
+  if(m=t.match(/^(\d{4})[-\/.](\d{1,2})(?:[-\/.](\d{1,2}))?/))return new Date(+m[1],+m[2]-1,+(m[3]||1));
+  if(m=t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/)){let y=+m[3];if(y<100)y+=2000;return +m[1]>12?new Date(y,+m[2]-1,+m[1]):new Date(y,+m[1]-1,+m[2])}
+  const v=Date.parse(t);return isNaN(v)?null:new Date(v);
+}
+function parseCSV(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw Error('Need at least two rows of data.');
+  const sep=lines[0].includes(';')&&!lines[0].includes(',')?';':lines[0].includes('\t')?'\t':',';
+  const split=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c.trim());c=''}else c+=ch}o.push(c.trim());return o};
+  let head=split(lines[0]),di=0,si=1,start=0;
+  if(!parseDate(head[0])||isNaN(parseFloat(String(head[1]).replace(/[$,€£\s]/g,'')))){
+    start=1;const h=head.map(x=>x.toLowerCase());
+    di=Math.max(0,h.findIndex(x=>/date|week|month|day|period/.test(x)));
+    const k=h.findIndex((x,j)=>j!==di&&/sales|revenue|amount|total|value|units|qty/.test(x));si=k>=0?k:(di===0?1:0);
+  }
+  const pts=[];let bad=0;
+  for(const l of lines.slice(start)){const c=split(l);const d=parseDate(c[di]||'');const y=parseFloat(String(c[si]??'').replace(/[$,€£\s]/g,''));if(d&&isFinite(y))pts.push({d,y});else bad++}
+  if(pts.length<8)throw Error(`Only ${pts.length} usable rows found. Check the file has a date and a numeric sales column.`);
+  pts.sort((a,b)=>a.d-b.d);return {pts,bad};
+}
+// daily -> weekly (Mon start); detect monthly
+function regularise(pts){
+  const gaps=pts.slice(1).map((p,i)=>(p.d-pts[i].d)/DAY).sort((a,b)=>a-b);const g=gaps[gaps.length>>1];
+  if(g>=25)return {pts,unit:'month',step:30.44,ppy:12};
+  if(g<=3){const m=new Map();for(const p of pts){const d=new Date(p.d.getFullYear(),p.d.getMonth(),p.d.getDate()-((p.d.getDay()+6)%7));const k=d.getTime();m.set(k,(m.get(k)||0)+p.y)}
+    let w=[...m].map(([k,y])=>({d:new Date(+k),y})).sort((a,b)=>a.d-b.d);
+    // drop partial first/last weeks
+    if(w.length>10){w=w.slice(1,-1)}return {pts:w,unit:'week',step:7,ppy:52,agg:true};}
+  return {pts,unit:'week',step:7,ppy:52};
+}
+
+// ---------- model: OLS on [1, t, Fourier(doy)] ----------
+function feats(d,t0,K){const t=(d-t0)/DAY/365.25,doy=(d-new Date(d.getFullYear(),0,1))/DAY/365.25,f=[1,t];for(let k=1;k<=K;k++){f.push(Math.sin(2*Math.PI*k*doy),Math.cos(2*Math.PI*k*doy))}return f}
+function solve(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];for(let r=0;r<n;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<=n;k++)A[r][k]-=f*A[c][k]}}return A.map((r,i)=>r[n]/r[i])}
+function fit(pts){
+  const span=(pts[pts.length-1].d-pts[0].d)/DAY/365.25;const K=span>=1.5?3:span>=0.9?1:0;const t0=pts[0].d;
+  const X=pts.map(p=>feats(p.d,t0,K)),y=pts.map(p=>p.y),m=X[0].length;
+  const A=Array.from({length:m},(_,i)=>Array.from({length:m},(_,j)=>X.reduce((s,r)=>s+r[i]*r[j],0)+(i===j?1e-6:0)));
+  const b=Array.from({length:m},(_,i)=>X.reduce((s,r,k)=>s+r[i]*y[k],0));
+  const beta=solve(A,b);const pred=f=>f.reduce((s,v,i)=>s+v*beta[i],0);
+  const fitted=X.map(pred),res=y.map((v,i)=>v-fitted[i]);const n=y.length;
+  const sig=Math.sqrt(res.reduce((s,v)=>s+v*v,0)/Math.max(1,n-m));
+  const ts=X.map(r=>r[1]),tb=ts.reduce((a,b)=>a+b,0)/n,Stt=ts.reduce((s,t)=>s+(t-tb)**2,0)||1;
+  const at=d=>{const f=feats(d,t0,K),mu=pred(f),se=sig*Math.sqrt(1+1/n+(f[1]-tb)**2/Stt);return {mu,se}};
+  const seasonal=d=>{const f=feats(d,t0,K);let s=0;for(let i=2;i<f.length;i++)s+=f[i]*beta[i];return s};
+  return {beta,K,sig,fitted,res,at,seasonal,span};
+}
+
+// ---------- state & render ----------
+let data=null,src='sample',fc=[];
+const tip=$('tip'),svg=$('chart'),fig=$('fig');
+
+function load(raw,label){
+  const r=regularise(raw);if(r.pts.length<8)throw Error('Not enough periods after grouping into weeks.');
+  data={...r,label};const max=r.unit==='month'?18:52;$('hz').max=max;if(+$('hz').value>max)$('hz').value=Math.min(12,max);
+  compute();
+}
+function compute(){
+  const {pts,unit,step,ppy}=data,n=pts.length,H=+$('hz').value,thr=+$('th').value/100;
+  const lead=+$('lt').value;const M=fit(pts);
+  // backtest
+  const h=Math.min(12,Math.floor(n/5));let mape=null,cover=null;
+  if(n-h>=16){const Mb=fit(pts.slice(0,n-h));let e=0,c=0;for(const p of pts.slice(n-h)){const {mu,se}=Mb.at(p.d);e+=Math.abs(p.y-mu)/Math.max(1,Math.abs(p.y));if(Math.abs(p.y-mu)<=1.2816*se)c++}mape=e/h*100;cover=c/h*100}
+  const last=pts[n-1].d,base=pts.slice(-Math.min(n,ppy)).reduce((s,p)=>s+p.y,0)/Math.min(n,ppy);
+  fc=[];for(let i=1;i<=H;i++){const d=unit==='month'?new Date(last.getFullYear(),last.getMonth()+i,1):new Date(last.getTime()+i*7*DAY);
+    const {mu,se}=M.at(d);const nm=mu-M.seasonal(d),dev=mu/nm-1;fc.push({d,mu,nm,lo80:mu-1.2816*se,hi80:mu+1.2816*se,lo95:mu-1.96*se,hi95:mu+1.96*se,dev,flag:dev<-thr?'d':dev>thr?'p':''})}
+  // windows
+  const wins=[];for(const f of fc){const w=wins[wins.length-1];if(f.flag&&w&&w.k===f.flag&&w.end===fc.indexOf(f)-1){w.end++;w.items.push(f)}else if(f.flag)wins.push({k:f.flag,start:fc.indexOf(f),end:fc.indexOf(f),items:[f]})}
+  // headline numbers
+  const sumF=fc.reduce((s,f)=>s+f.mu,0);
+  const prior=pts.filter(p=>p.d>=new Date(fc[0].d.getTime()-365.25*DAY-step*DAY/2)&&p.d<=new Date(fc[H-1].d.getTime()-365.25*DAY+step*DAY/2));
+  const yoy=prior.length>=H*0.8?(sumF/prior.reduce((s,p)=>s+p.y,0)-1)*100:null;
+  const growth=M.beta[1]/base*100;
+  // recent check
+  const rz=M.res.slice(-4).reduce((s,v)=>s+v,0)/4/M.sig;
+  render({M,pts,H,thr,lead,unit,step,ppy,base,wins,yoy,growth,mape,cover,rz,sumF});
+}
+function render(o){
+  const {M,pts,H,unit,lead,base,wins,yoy,growth,mape,cover,rz,sumF}=o;const u=unit,us=H===1?u:u+'s';
+  $('hzo').textContent=`${H} ${us}`;$('tho').textContent=`±${$('th').value}%`;$('lto').textContent=`${lead} ${unit==='month'?'month':'week'}${lead>1?'s':''}`;
+  const f0=fc[0];
+  $('title').textContent=yoy!=null?`Sales set to ${yoy>=0?'grow':'fall'} ${Math.abs(yoy).toFixed(0)}% over the next ${H} ${us} vs last year`:`Next ${H} ${us}: about ${fmtN(sumF)} in sales`;
+  $('lede').textContent=`${pts.length} ${u}s of ${data.label} from ${fmtD(pts[0].d)} to ${fmtD(pts[pts.length-1].d)}, forecast with trend + ${M.K?'yearly seasonality':'no seasonality (less than a year of data)'}.`;
+  const k=[[fmtN(f0.mu),`Next ${u} (${fmtS(f0.d)}), likely ${fmtN(f0.lo80)} to ${fmtN(f0.hi80)}`],[fmtN(sumF),`Total over next ${H} ${us}`+(yoy!=null?`, ${pct(yoy)} vs same period last year`:'')],[pct(growth),'Underlying trend per year, seasonality removed'],[mape!=null?`${(100-mape).toFixed(1)}%`:'n/a',mape!=null?`Accuracy on last ${Math.min(12,Math.floor(pts.length/5))} held-out ${u}s (MAPE ${mape.toFixed(1)}%)`:'Too little data to back-test']];
+  $('kpis').innerHTML=k.map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  // actions
+  const A=[];const stepD=unit==='month'?30.44:7;
+  for(const w of wins){const a=w.items[0].d,b=w.items[w.items.length-1].d,ext=w.k==='d'?Math.min(...w.items.map(i=>i.dev)):Math.max(...w.items.map(i=>i.dev));
+    const by=new Date(a.getTime()-lead*stepD*DAY);const today=new Date();const when=by<=today?'now':`by ${fmtD(by)}`;
+    if(w.k==='d')A.push({c:'var(--dip)',t:`Plan a promotion ${when}`,s:`Sales are forecast ${Math.abs(ext*100).toFixed(0)}% below normal at the lowest point, ${fmtS(a)} to ${fmtD(b)}. Launch offers or campaigns before the dip, and trim reorders so stock does not pile up.`});
+    else A.push({c:'var(--peak)',t:`Restock and staff up ${when}`,s:`Demand is forecast up to ${(ext*100).toFixed(0)}% above normal, ${fmtS(a)} to ${fmtD(b)}. Place inventory orders and schedule extra staff ahead of it; this is also the best window for full-price sales.`});}
+  if(Math.abs(rz)>1)A.unshift({c:rz<0?'var(--dip)':'var(--peak)',t:rz<0?'Investigate now: recent sales are below the expected pattern':'Recent sales are running ahead of the pattern',s:`The last 4 ${u}s averaged ${Math.abs(rz).toFixed(1)} standard deviations ${rz<0?'below':'above'} what trend + season predict. ${rz<0?'Check for stockouts, pricing, a competitor or a channel problem before it shows up in the forecast.':'Find what is working (campaign, product, channel) and lean in.'}`});
+  if(growth>5)A.push({c:'var(--pink)',t:`Underlying growth of about ${growth.toFixed(0)}% a year`,s:'Beyond seasonal swings the business is growing. Plan supplier capacity and budgets for a higher baseline next year.'});
+  else if(growth<-2)A.push({c:'var(--dip)',t:`Underlying decline of about ${Math.abs(growth).toFixed(0)}% a year`,s:'Seasonality aside, sales are shrinking. Review pricing, retention and product mix.'});
+  if(!A.length)A.push({c:'var(--mute)',t:'No action windows in this horizon',s:`Forecast stays within ±${$('th').value}% of the underlying trend level. Lower the alert % to see smaller swings.`});
+  $('acts').innerHTML=A.map(a=>`<li style="--k:${a.c}"><strong>${esc(a.t)}</strong><small>${esc(a.s)}</small></li>`).join('');
+  // seasonality by month
+  if(M.K){const yr=new Date().getFullYear();const vals=MON.map((m,i)=>M.seasonal(new Date(yr,i,15))/base*100);const mx=Math.max(...vals.map(Math.abs),1);
+    $('seas').innerHTML=vals.map((v,i)=>`<span>${MON[i]}</span><span class="l" style="width:100%;display:flex;justify-content:flex-end">${v<0?`<span class="bar" style="width:${(-v/mx*100).toFixed(1)}%;background:var(--dip)"></span>`:''}</span><span>${v>=0?`<span class="bar" style="display:block;width:${(v/mx*100).toFixed(1)}%;background:var(--peak)"></span>`:''}</span><span class="v">${pct(v)}</span>`).join('');}
+  else $('seas').innerHTML='<p class="sub" style="grid-column:1/-1">Needs about a year of history to learn seasonality.</p>';
+  // table
+  $('tbl').innerHTML=`<thead><tr><th>${unit==='month'?'Month':'Week of'}</th><th>Forecast</th><th>80% range</th><th>vs trend</th><th>Signal</th></tr></thead><tbody>`+fc.map(f=>`<tr><td>${fmtD(f.d)}</td><td>${fmtN(f.mu)}</td><td>${fmtN(f.lo80)} to ${fmtN(f.hi80)}</td><td>${pct(f.dev*100)}</td><td class="tag ${f.flag}">${f.flag==='d'?'Dip: promote':f.flag==='p'?'Peak: restock':''}</td></tr>`).join('')+'</tbody>';
+  $('srcnote').textContent=src==='sample'?'Sample data: synthetic weekly sales for a made-up retailer (growth ~9% a year, holiday peak, summer lull, a soft patch in recent weeks). Replace it with real data below.':`Your data: ${data.label}${data.agg?' (daily rows summed into Monday-start weeks)':''}.`;
+  state={M,pts,wins,base,thr:o.thr};draw();
+}
+let state=null;
+function draw(){
+  if(!state)return;const {M,pts,wins,base,thr}=state;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const show=Math.min(pts.length,data.ppy*2+ (data.unit==='month'?0:4));const hist=pts.slice(-show),fit0=M.fitted.slice(-show);
+  const m={l:W<520?44:58,r:16,t:18,b:30};const x0=hist[0].d.getTime(),x1=fc[fc.length-1].d.getTime();
+  const lo=Math.min(...hist.map(p=>p.y),...fc.map(f=>f.lo95),fc[0].nm*(1-thr)),hi=Math.max(...hist.map(p=>p.y),...fc.map(f=>f.hi95));
+  const pad=(hi-lo)*.06;const y0=Math.max(0,lo-pad),y1=hi+pad;
+  const X=d=>m.l+(d.getTime()-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
+  const ln=(arr,fx,fy)=>arr.map((p,i)=>(i?'L':'M')+fx(p).toFixed(1)+','+fy(p).toFixed(1)).join('');
+  const area=(arr,a,b)=>ln(arr,p=>X(p.d),p=>Y(p[a]))+arr.slice().reverse().map(p=>'L'+X(p.d).toFixed(1)+','+Y(p[b]).toFixed(1)).join('')+'Z';
+  // ticks
+  const span=y1-y0,mag=10**Math.floor(Math.log10(span/4)),stp=[1,2,2.5,5,10].map(s=>s*mag).find(s=>span/s<=5);let g='';
+  for(let v=Math.ceil(y0/stp)*stp;v<=y1;v+=stp){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${fmtN(v)}</text>`}
+  const mStep=W<520?6:3;const s0=new Date(hist[0].d.getFullYear(),hist[0].d.getMonth()+1,1);
+  for(let d=s0,i=0;d.getTime()<=x1;d=new Date(d.getFullYear(),d.getMonth()+1,1),i++){if(d.getMonth()%mStep)continue;g+=`<line x1="${X(d)}" x2="${X(d)}" y1="${H-m.b}" y2="${H-m.b+5}" stroke="var(--mute)"/><text x="${X(d)}" y="${H-8}" text-anchor="middle">${d.getMonth()===0?d.getFullYear():MON[d.getMonth()]}</text>`}
+  // windows
+  const half=(data.unit==='month'?15:3.5)*DAY;let wz='';
+  for(const w of wins){const a=X(new Date(w.items[0].d.getTime()-half)),b=X(new Date(w.items[w.items.length-1].d.getTime()+half));wz+=`<rect x="${a}" y="${m.t}" width="${Math.max(2,b-a)}" height="${H-m.t-m.b}" fill="color-mix(in srgb,var(${w.k==='d'?'--dip':'--peak'}) 16%,transparent)"/>`}
+  const fcl=[{d:hist[hist.length-1].d,mu:hist[hist.length-1].y,lo80:hist[hist.length-1].y,hi80:hist[hist.length-1].y,lo95:hist[hist.length-1].y,hi95:hist[hist.length-1].y},...fc];
+  const nowX=X(hist[hist.length-1].d);
+  svg.innerHTML=g+wz+
+   `<path d="${ln(fc,p=>X(p.d),p=>Y(p.nm*(1-thr)))}" fill="none" stroke="var(--dip)" stroke-dasharray="4 4"/><text x="${X(fc[0].d)+4}" y="${Y(fc[0].nm*(1-thr))+16}" style="fill:var(--dip)">Dip alert line</text>`+
+   `<path d="${area(fcl,'hi95','lo95')}" fill="color-mix(in srgb,var(--pink) 15%,transparent)"/><path d="${area(fcl,'hi80','lo80')}" fill="color-mix(in srgb,var(--pink) 30%,transparent)"/>`+
+   `<path d="${ln(hist,p=>X(p.d),(p,i)=>Y(fit0[hist.indexOf(p)]))}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/>`+
+   `<path d="${ln(hist,p=>X(p.d),p=>Y(p.y))}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`+
+   `<path d="${ln(fcl,p=>X(p.d),p=>Y(p.mu))}" fill="none" stroke="var(--pink)" stroke-width="2.5" stroke-linejoin="round"/>`+
+   `<line x1="${nowX}" x2="${nowX}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="1 3"/><text x="${nowX+6}" y="${m.t+12}" style="fill:var(--ink)">Forecast →</text>`+
+   `<g id="hov" style="display:none"><line id="hl" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity=".4"/><circle id="hc" r="5" fill="var(--pink)" stroke="var(--panel)" stroke-width="2"/></g>`+
+   `<rect id="hit" x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}" fill="transparent"/>`;
+  const all=[...hist.map((p,i)=>({d:p.d,a:p.y,f:fit0[i]})),...fc.map(f=>({d:f.d,f:f.mu,lo:f.lo80,hi:f.hi80,flag:f.flag}))];
+  const hit=svg.querySelector('#hit');
+  const mv=e=>{const r=svg.getBoundingClientRect(),px=e.clientX-r.left;let b=all[0],bd=1e9;for(const p of all){const dd=Math.abs(X(p.d)-px);if(dd<bd){bd=dd;b=p}}
+    const hx=X(b.d),hy=Y(b.a??b.f);svg.querySelector('#hov').style.display='';svg.querySelector('#hl').setAttribute('x1',hx);svg.querySelector('#hl').setAttribute('x2',hx);const c=svg.querySelector('#hc');c.setAttribute('cx',hx);c.setAttribute('cy',hy);c.setAttribute('fill',b.a!=null?'var(--ink)':'var(--pink)');
+    tip.innerHTML=`<b>${esc(fmtD(b.d))}</b><br>`+(b.a!=null?`Actual ${esc(fmtN(b.a))}<br>Model ${esc(fmtN(b.f))}`:`Forecast ${esc(fmtN(b.f))}<br>80%: ${esc(fmtN(b.lo))} to ${esc(fmtN(b.hi))}`+(b.flag?`<br>${b.flag==='d'?'Dip window':'Peak window'}`:''));
+    tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.min(W-tw-4,Math.max(4,hx+12-(hx>W*0.6?tw+24:0)))+'px';tip.style.top=Math.max(4,hy-60)+'px'};
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+  hit.addEventListener('pointerleave',()=>{tip.style.display='none';svg.querySelector('#hov').style.display='none'});
+}
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+
+const msg=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
+const useText=(text,label)=>{try{const {pts,bad}=parseCSV(text);src='user';load(pts,label);msg(`Loaded ${pts.length} rows${bad?`, skipped ${bad} unreadable`:''}.`)}catch(e){msg(e.message,true)}};
+for(const id of ['hz','th','lt'])$(id).addEventListener('input',()=>data&&compute());
+$('csv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>useText(t,f.name));e.target.value=''});
+$('run').addEventListener('click',()=>useText($('paste').value,'pasted data'));
+$('sample').addEventListener('click',()=>{src='sample';load(sample(),'sample sales');msg('Showing sample data.')});
+$('copy').addEventListener('click',async()=>{const csv='period,forecast,low80,high80,low95,high95,vs_normal_pct,signal\n'+fc.map(f=>[`${f.d.getFullYear()}-${String(f.d.getMonth()+1).padStart(2,'0')}-${String(f.d.getDate()).padStart(2,'0')}`,...[f.mu,f.lo80,f.hi80,f.lo95,f.hi95].map(Math.round),(f.dev*100).toFixed(1),f.flag==='d'?'dip':f.flag==='p'?'peak':''].join(',')).join('\n');
+  try{await navigator.clipboard.writeText(csv);msg('Forecast copied. Paste it into Excel or Sheets.')}catch{$('paste').value=csv;msg('Copy was blocked, so the CSV is in the paste box below.',true)}});
+load(sample(),'sample sales');
+}
+</script>
+</body>
+</html>
