@@ -1,3 +1,4 @@
+[walmart-README (1).md](https://github.com/user-attachments/files/35951312/walmart-README.1.md)
 # Walmart Weekly Sales Planner
 
 **What to push, when to wait, and which departments are slipping.**
@@ -7,6 +8,8 @@ An interactive sales dashboard built on Walmart's weekly sales data: **45 stores
 when to stock up and when to hold back, and writes talking points for the KPI meeting.
 
 No install, no server, no internet needed: download the file and double-click it to open it in your browser.
+
+![Dashboard overview](images/dashboard.png)
 
 ## What's in this repo
 
@@ -27,6 +30,10 @@ No install, no server, no internet needed: download the file and double-click it
 - **Business functions vs KPI targets:** sales, demand planning, pricing and store KPIs measured from the data. You can load your own KPI rows from a CSV.
 - **Planner:** pick a store or department for a briefing with the reasons, the actions and talking points for the KPI meeting.
 - **Ask the analyst:** click the pink button (bottom right) and ask things like *"what's the problem?"*, *"why is it down?"*, *"compare store 4 and 14"* or *"how do we boost sales?"*. It answers from the data and marks the chart, and it works offline. Type `help` to see what it understands. Free-form questions answered by Claude only work in the [online version](https://claude.ai/artifact/2BHWGTNKyGkDtUMYmvgavH).
+
+![Which departments moved the number, and where to look first](images/problem-departments.png)
+
+![When to sell, when to wait](images/push-wait.png)
 
 ## How it works
 
